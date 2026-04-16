@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Environment / secrets
+.env
+credentials/service_account.json
+credentials/client_secret.json
+credentials/token.json
+
+# Output files
+output/
+
+# IDE
+.vscode/
+.idea/
+*.swp
