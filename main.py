@@ -41,6 +41,40 @@ from rich.table import Table
 console = Console()
 
 
+def _print_crawlable_sites() -> None:
+    from modules.crawlable_sites import SITES, summary
+    from collections import defaultdict
+
+    info = summary()
+    console.print(
+        Panel(
+            f"[bold cyan]クロール可能サイト一覧[/]\n"
+            f"合計: [yellow]{info['total']}[/] サイト  |  "
+            f"優先度1(高): [green]{info['priority_1']}[/] サイト",
+            border_style="cyan",
+        )
+    )
+
+    by_cat: dict[str, list] = defaultdict(list)
+    for site in SITES:
+        by_cat[site.category].append(site)
+
+    for cat, entries in sorted(by_cat.items()):
+        tbl = Table(title=f"[bold]{cat}[/]", show_lines=False, box=None, pad_edge=False)
+        tbl.add_column("ドメイン", style="cyan", min_width=35)
+        tbl.add_column("名称", style="white", min_width=25)
+        tbl.add_column("言語", style="dim", width=5)
+        tbl.add_column("優先度", style="green", width=5)
+        tbl.add_column("備考", style="dim")
+        for e in sorted(entries, key=lambda x: x.priority):
+            pri_str = "[bold green]★★[/]" if e.priority == 1 else "★"
+            tbl.add_row(e.domain, e.name, e.lang, pri_str, e.note)
+        console.print(tbl)
+        console.print()
+
+    console.print("[dim]★★ = 優先度高（priority=1）  ★ = 標準[/]")
+
+
 def _check_config() -> list[str]:
     """Return a list of missing required config items."""
     import config
@@ -53,7 +87,7 @@ def _check_config() -> list[str]:
 
 
 @click.command()
-@click.option("--query", "-q", required=True, help="検索クエリ（例: '生成AI トレンド 2025'）")
+@click.option("--query", "-q", default="", help="検索クエリ（例: '生成AI トレンド 2025'）")
 @click.option(
     "--num", "-n", default=10, show_default=True, help="取得する検索結果数（最大20）"
 )
@@ -75,6 +109,18 @@ def _check_config() -> list[str]:
 @click.option("--skip-proposal", is_flag=True, help="提案書生成をスキップ")
 @click.option("--lang", default="ja", show_default=True, help="検索言語コード")
 @click.option("--country", default="jp", show_default=True, help="検索国コード")
+@click.option(
+    "--crawlable-only",
+    is_flag=True,
+    default=False,
+    help="クロール可能なサイト（allowlist）の結果のみを使用する",
+)
+@click.option(
+    "--list-sites",
+    is_flag=True,
+    default=False,
+    help="クロール可能サイトのリストを表示して終了する",
+)
 def main(
     query: str,
     num: int,
@@ -85,8 +131,18 @@ def main(
     skip_proposal: bool,
     lang: str,
     country: str,
+    crawlable_only: bool,
+    list_sites: bool,
 ):
     """Web検索 → Googleシート → SNS投稿文 + 戦略提案書 を自動生成します。"""
+
+    if list_sites:
+        _print_crawlable_sites()
+        return
+
+    if not query:
+        console.print("[red]エラー: --query / -q オプションが必要です。[/]")
+        sys.exit(1)
 
     console.print(
         Panel(
@@ -126,7 +182,14 @@ def main(
         try:
             from modules.web_search import WebSearcher
             searcher = WebSearcher()
-            results = searcher.search(query, num=num, lang=lang, country=country)
+            results = searcher.search(
+                query,
+                num=num,
+                lang=lang,
+                country=country,
+                crawlable_only=crawlable_only,
+                prioritize_crawlable=True,
+            )
             progress.update(task, description=f"✅ Web検索完了 ({len(results)} 件)")
         except Exception as exc:
             progress.stop()

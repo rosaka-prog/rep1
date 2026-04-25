@@ -63,6 +63,8 @@ class WebSearcher:
         country: str = "jp",
         retry: int = 3,
         retry_delay: float = 2.0,
+        crawlable_only: bool = False,
+        prioritize_crawlable: bool = True,
     ) -> list[SearchResult]:
         """
         Execute a web search and return a list of SearchResult objects.
@@ -74,16 +76,26 @@ class WebSearcher:
             country: Country code (e.g. "jp", "us").
             retry: Number of retry attempts on transient errors.
             retry_delay: Seconds to wait between retries (doubles each attempt).
+            crawlable_only: If True, return only results from the crawlable allowlist.
+            prioritize_crawlable: If True, sort results so crawlable high-value sites appear first.
 
         Returns:
-            List of SearchResult objects sorted by position.
+            List of SearchResult objects.
         """
+        from modules.crawlable_sites import filter_crawlable, sort_by_priority
+
         for attempt in range(1, retry + 1):
             try:
                 if self._backend == "serpapi":
-                    return self._search_serpapi(query, num, lang, country)
+                    results = self._search_serpapi(query, num, lang, country)
                 else:
-                    return self._search_google_cse(query, num, lang, country)
+                    results = self._search_google_cse(query, num, lang, country)
+
+                if crawlable_only:
+                    results = filter_crawlable(results)
+                if prioritize_crawlable:
+                    results = sort_by_priority(results)
+                return results
             except WebSearchError:
                 raise
             except Exception as exc:
