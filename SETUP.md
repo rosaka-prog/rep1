@@ -68,6 +68,44 @@ python main.py --query "AI 採用活用" --platforms "LinkedIn,Twitter/X"
 
 ---
 
+## Search-to-Sheets Agent（検索→シート追記エージェント）
+
+Claude API のツールユース機能を使ったエージェントが、指定KWでWeb検索を実行してGoogleシートに自動追記します。
+
+```bash
+# 単一キーワード
+python search_sheets_agent.py --query "生成AI 2025"
+
+# 複数キーワード（カンマ区切り）
+python search_sheets_agent.py --queries "生成AI,ChatGPT活用,LLM ビジネス"
+
+# キーワードをファイルから読み込む（1行1KW）
+python search_sheets_agent.py --queries-file keywords.txt
+
+# 取得件数を変更（デフォルト10件）
+python search_sheets_agent.py --query "DX推進" --num 20
+
+# 定期実行（60分ごとに繰り返す）
+python search_sheets_agent.py --queries "AI トレンド" --interval 60
+
+# Googleシートへの書き込みをスキップ（検索結果のみ表示）
+python search_sheets_agent.py --query "量子コンピュータ" --no-sheets
+```
+
+### エージェントの動作フロー
+
+```
+ユーザー指定KW
+    ↓
+Claude (tool_use)
+    ├─ web_searchツール呼び出し → WebSearcher (SerpAPI / Google CSE)
+    └─ write_to_sheetsツール呼び出し → SheetsWriter (gspread)
+    ↓
+Googleシート「検索結果」シートに追記
+```
+
+---
+
 ## 出力物
 
 実行後、`output/` ディレクトリに以下が生成されます：
